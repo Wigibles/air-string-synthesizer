@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070b14'/%3E%3Cpath d='M5 16 Q16 6 27 16 Q16 26 5 16' fill='none' stroke='%2338bdf8' stroke-width='2.4'/%3E%3Ccircle cx='5' cy='16' r='2.5' fill='%23e0f2fe'/%3E%3Ccircle cx='27' cy='16' r='2.5' fill='%23c084fc'/%3E%3C/svg%3E">
+  <title>Air String Synthesizer</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="stage">
+    <video id="webcam" playsinline muted autoplay width="640" height="480" aria-hidden="true"></video>
+    <canvas id="stage-canvas" aria-label="Air String Synthesizer live tracking and virtual string canvas"></canvas>
+    <p id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+
+    <section id="start-overlay" class="overlay" aria-labelledby="app-title">
+      <h1 id="app-title">Air String Synthesizer</h1>
+      <p class="overlay-desc">
+        Pinch thumb and index finger to pluck notes, stretch a glowing string between both hands,
+        or switch to <strong>Air Harp</strong> mode and strum 8 floating strings in mid-air.
+      </p>
+      <ul class="feature-pills" aria-label="Key capabilities">
+        <li>2-Hand Stretch</li>
+        <li>Air Harp Strum</li>
+        <li>4 Timbres</li>
+        <li>Webcam / Demo</li>
+      </ul>
+      <p id="https-warning" class="notice notice-warning" hidden>
+        Camera access requires HTTPS on mobile browsers (or <code>localhost</code> on desktop).
+        You can still explore using Demo Mode below.
+      </p>
+      <p id="start-status" class="notice notice-status" role="status" hidden></p>
+      <div class="overlay-actions">
+        <button id="start-btn" type="button" class="btn btn-primary">Start Camera &amp; Audio</button>
+        <button id="demo-btn" type="button" class="btn btn-secondary">Demo Mode (Mouse / Touch)</button>
+      </div>
+    </section>
+
+    <div id="controls-bar" class="controls-bar" role="toolbar" focusgroup="toolbar wrap" aria-label="Synthesizer controls" aria-controls="stage-canvas" inert>
+      <div class="toolbar-group" role="group" aria-label="Instrument">
+        <label class="control-group">
+          <span class="control-label">Mode</span>
+          <select id="play-mode-select" aria-label="Play mode">
+            <option value="stretch">Stretch String</option>
+            <option value="harp-pinch">Air Harp (Aim &amp; Pinch)</option>
+            <option value="harp-strum">Air Harp (Free Strum)</option>
+          </select>
+        </label>
+
+        <label class="control-group">
+          <span class="control-label">Scale</span>
+          <select id="scale-select" aria-label="Musical scale">
+            <option value="pentatonic-c">C Major Pentatonic</option>
+            <option value="pentatonic-am">A Minor Pentatonic</option>
+            <option value="major-c">C Major</option>
+            <option value="dorian-d">D Dorian</option>
+            <option value="lydian-f">F Lydian (Dreamy)</option>
+            <option value="hirajoshi-e">E Hirajoshi (Koto)</option>
+            <option value="chromatic">Chromatic</option>
+            <option value="continuous">Continuous (Fretless)</option>
+          </select>
+        </label>
+
+        <label class="control-group">
+          <span class="control-label">Timbre</span>
+          <select id="timbre-select" aria-label="String timbre">
+            <option value="harp">Synth Harp</option>
+            <option value="karplus">Karplus-Strong</option>
+            <option value="bell">Glass Bell</option>
+            <option value="pad">Bowed Pad</option>
+          </select>
+        </label>
+
+        <label class="control-group">
+          <span class="control-label">Song</span>
+          <select id="song-select" aria-label="Guided song">
+            <option value="none">Free Play</option>
+            <option value="merry-christmas">Merry Christmas</option>
+            <option value="jingle-bells">Jingle Bells</option>
+            <option value="twinkle">Twinkle Twinkle</option>
+            <option value="ode-to-joy">Ode to Joy</option>
+          </select>
+        </label>
+      </div>
+
+      <span class="toolbar-sep" role="separator" aria-orientation="vertical"></span>
+
+      <div class="toolbar-group" role="group" aria-label="Performance controls">
+        <button id="mute-btn" type="button" class="btn btn-ghost" aria-pressed="false">Mute</button>
+        <button id="hud-btn" type="button" class="btn btn-ghost" aria-pressed="true">HUD</button>
+        <button id="tune-btn" type="button" class="btn btn-ghost" commandfor="settings-popover" command="toggle-popover" aria-expanded="false" aria-controls="settings-popover">Tune</button>
+        <button id="collapse-bar-btn" type="button" class="btn btn-ghost btn-compact" aria-label="Hide toolbar" title="Hide toolbar">&#9662;</button>
+        <button id="stop-btn" type="button" class="btn btn-danger">Stop</button>
+      </div>
+    </div>
+
+    <button id="expand-bar-btn" type="button" class="expand-pill" hidden aria-label="Show synthesizer controls">Controls &#9652;</button>
+
+    <aside id="settings-popover" class="settings-popover" popover="auto" aria-labelledby="settings-title">
+      <header class="popover-header">
+        <h2 id="settings-title">Studio &amp; Tracking</h2>
+        <button id="close-settings-btn" type="button" class="btn-icon" commandfor="settings-popover" command="hide-popover" aria-label="Close settings">&times;</button>
+      </header>
+
+      <div class="popover-grid">
+        <section class="popover-section" aria-labelledby="sound-heading">
+          <h3 id="sound-heading">Sound</h3>
+
+          <label class="slider-row">
+            <span class="slider-label">Volume</span>
+            <input id="volume-slider" type="range" min="0" max="1" step="0.01" value="0.8">
+            <output id="volume-val" for="volume-slider">80%</output>
+          </label>
+
+          <label class="slider-row">
+            <span class="slider-label">Reverb</span>
+            <input id="reverb-slider" type="range" min="0" max="1" step="0.01" value="0.24">
+            <output id="reverb-val" for="reverb-slider">24%</output>
+          </label>
+
+          <label class="slider-row">
+            <span class="slider-label">Delay</span>
+            <input id="delay-slider" type="range" min="0" max="1" step="0.01" value="0.24">
+            <output id="delay-val" for="delay-slider">24%</output>
+          </label>
+
+          <label class="select-row">
+            <span class="slider-label">Harmony</span>
+            <select id="harmony-select" aria-label="Harmony mode">
+              <option value="solo">Solo</option>
+              <option value="fifth">Fifth (+5th)</option>
+              <option value="octave">Octave (+8va)</option>
+              <option value="triad">Scale Triad</option>
+            </select>
+          </label>
+
+          <div class="seg-row">
+            <span class="slider-label">Octave</span>
+            <div class="seg-group" role="group" aria-label="Octave shift">
+              <button type="button" class="btn btn-seg" data-octave="-1" aria-pressed="false">-1</button>
+              <button type="button" class="btn btn-seg" data-octave="0" aria-pressed="true">0</button>
+              <button type="button" class="btn btn-seg" data-octave="1" aria-pressed="false">+1</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="popover-section" aria-labelledby="tracking-heading">
+          <h3 id="tracking-heading">Tracking &amp; Demo</h3>
+
+          <label class="slider-row">
+            <span class="slider-label">Pinch</span>
+            <input id="pinch-slider" type="range" min="0.16" max="0.40" step="0.01" value="0.26">
+            <output id="pinch-val" for="pinch-slider">0.26</output>
+          </label>
+
+          <label class="slider-row">
+            <span class="slider-label">Smooth</span>
+            <input id="smooth-slider" type="range" min="0.15" max="0.85" step="0.05" value="0.38">
+            <output id="smooth-val" for="smooth-slider">0.38</output>
+          </label>
+
+          <div class="popover-actions">
+            <button id="mirror-btn" type="button" class="btn btn-ghost" aria-pressed="true">Mirror Camera</button>
+            <button id="fill-camera-btn" type="button" class="btn btn-ghost" aria-pressed="false">Fill Screen</button>
+            <button id="calibrate-btn" type="button" class="btn btn-secondary">Calibrate Pinch</button>
+            <button id="lock-anchor-btn" type="button" class="btn btn-ghost" aria-pressed="false">Lock Anchor (Demo)</button>
+          </div>
+          <p class="popover-tip">Keys <code>1</code>&ndash;<code>8</code> pluck scale notes directly. Hold <code>Shift</code> when clicking in Demo Mode to pin Hand 1.</p>
+        </section>
+      </div>
+    </aside>
+
+    <div id="orientation-hint" class="orientation-hint" hidden>
+      <p>Tip: rotate to landscape for wider two-hand string play.</p>
+      <button id="dismiss-hint-btn" type="button" class="btn-icon" aria-label="Dismiss orientation tip">&times;</button>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
